@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gut–Liver Axis in MASLD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#ece8df;--dim:rgba(236,232,223,.42);--accent:#7fd6c2}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;color:var(--ink);overflow:hidden;
+  font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif}
+canvas{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair}
+header{position:fixed;top:0;left:0;right:0;padding:calc(24px + env(safe-area-inset-top,0px)) 5vw 0;pointer-events:none}
+h1{font-weight:300;font-size:clamp(30px,4.6vw,56px);letter-spacing:.01em;line-height:1}
+header p{margin-top:10px;font-style:italic;font-size:clamp(14px,1.5vw,18px);color:var(--dim);max-width:46ch;line-height:1.35}
+.legend{position:fixed;top:calc(30px + env(safe-area-inset-top,0px));right:5vw;display:flex;flex-direction:column;gap:7px;
+  font-variant:small-caps;letter-spacing:.14em;font-size:13px;color:var(--dim);pointer-events:none}
+.legend span{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+.sw{display:inline-block}
+.sw.a{width:11px;height:3px;border-radius:2px;background:var(--accent)}
+.sw.l{width:9px;height:1px;background:var(--ink)}
+.sw.d{width:8px;height:8px;border-radius:50%;border:1px solid var(--ink)}
+.sw.k{width:9px;height:9px;border-radius:50%;border:1px dotted var(--ink)}
+#hb{pointer-events:auto;background:none;border:0;border-bottom:1px solid var(--dim);color:var(--ink);font:inherit;font-variant:small-caps;letter-spacing:.14em;cursor:pointer;padding:0 0 1px;margin-top:6px}
+#hb:focus-visible{outline:1px dotted var(--ink);outline-offset:4px}
+#about{position:fixed;right:5vw;top:calc(190px + env(safe-area-inset-top,0px));width:min(390px,90vw);max-height:calc(100% - 430px);overflow:auto;background:#000;border:1px solid rgba(236,232,223,.28);padding:16px 18px;font-size:15px;line-height:1.45;z-index:5}
+#about[hidden]{display:none}#about p+p{margin-top:9px}#about em{color:var(--dim)}#about .ac{color:var(--accent)}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:0 5vw calc(12px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;align-items:center}
+.reads{display:flex;gap:clamp(18px,5vw,56px);margin-bottom:6px;font-variant:small-caps;letter-spacing:.14em;font-size:13px;color:var(--dim)}
+.reads b{display:block;font-weight:500;font-size:20px;letter-spacing:.04em;color:var(--ink);font-variant:normal;
+  font-variant-numeric:lining-nums tabular-nums;margin-top:1px}
+.ctl{width:min(560px,100%)}
+.ctl label{display:flex;justify-content:space-between;font-variant:small-caps;letter-spacing:.16em;font-size:15px}
+.ctl output{color:var(--accent);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.06em}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--dim)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--accent);border:0}
+input[type=range]::-moz-range-track{height:1px;background:var(--dim)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:0}
+input[type=range]:focus-visible{outline:1px dotted var(--ink);outline-offset:4px}
+.hint{text-align:center;font-style:italic;font-size:14px;color:var(--dim);margin-top:-2px}
+footer{margin-top:10px;text-align:center;font-size:12px;line-height:1.4;color:rgba(236,232,223,.32);max-width:68ch}
+@media (max-width:640px){.legend span:not(.hb){display:none}#about{top:calc(96px + env(safe-area-inset-top,0px));max-height:calc(100% - 330px)}.reads b{font-size:17px}footer{font-size:11px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<header>
+  <h1>Gut–Liver Axis</h1>
+  <p>Metabolic dysfunction-associated steatotic liver disease, and what a prebiotic changes.</p>
+</header>
+<div class="legend">
+  <span>scfa producers <i class="sw a"></i></span>
+  <span>lps / endotoxin <i class="sw l"></i></span>
+  <span>lipid droplet <i class="sw d"></i></span>
+  <span>kupffer cell <i class="sw k"></i></span>
+  <span class="hb"><button id="hb" type="button">how to read this</button></span>
+</div>
+<div id="about" hidden role="dialog" aria-label="How to read this">
+  <p>The scene runs left to right along the gut-liver axis: gut lumen, intestinal barrier, portal vein, liver.</p>
+  <p><span class="ac">Accent rods</span> are SCFA-producing bacteria. Butyrate, one of their products (the drifting specks), helps maintain tight junctions and the mucus layer.</p>
+  <p>Off-white crosses are LPS, or endotoxin, from gram-negative bacteria. When tight junctions loosen, LPS leaks through gaps in the barrier into the portal blood.</p>
+  <p>In the liver, Kupffer cells (starbursts) take up LPS and turn inflammatory through TLR4 signalling. The rings are lipid droplets, the hallmark of steatosis.</p>
+  <p>The slider stands for a prebiotic: more SCFA producers, a tighter barrier, less endotoxin, and liver fat that shrinks more slowly than leakage falls.</p>
+  <p><em>Simplified: the disc stands in for the epithelial lining. Permeability follows a simple equation, endotoxin is counted live from the simulation, and both are in arbitrary units.</em></p>
+</div>
+<div class="bottom">
+  <div class="reads">
+    <div>barrier permeability<b id="r1">1.00</b></div>
+    <div>portal endotoxin<b id="r2">0</b></div>
+    <div>hepatic lipid<b id="r3">100%</b></div>
+  </div>
+  <div class="ctl">
+    <label for="s"><span>prebiotic intervention</span><output id="o">0.00</output></label>
+    <input id="s" type="range" min="0" max="1000" value="0" aria-label="Prebiotic intervention, 0 to 1">
+    <div class="hint">drag to rotate. hover to stir. click to release endotoxin.</div>
+  </div>
+  <footer>Interactive model of the gut-liver axis in MASLD. Illustrative simulation, parameters not fitted to patient data. Student project by George Zeng.</footer>
+</div>
+
+<script>
+(() => {
+/* ===================== CONFIG: tune everything here ===================== */
+// World units: the whole scene spans roughly x = -1 .. +1. Speeds are in world units per second.
+const CFG = {
+  ink: '#ece8df',            // off-white used for nearly everything
+  accent: '#7fd6c2',         // the single accent: SCFA producers + slider
+
+  // populations
+  scfaPool: 150, scfaMin: 12, scfaMax: 140,   // SCFA producers at slider 0 / 1
+  lpsPool: 200, lpsActive: 120,               // LPS particles in total / circulating on their own
+  burstSize: 10,             // released per click
+  kupffer: 6, kCapture: 1.5, kRadius: 0.05,   // Kupffer cells in the liver: count, capture rate per second, reach
+  kDecay: 0.12, kDecayGain: 0.6,              // how fast captured LPS is processed (extra at slider 1)
+  droplets: 46,              // lipid droplets in the liver
+  stipple: 650,              // liver stipple marks
+  wallDots: 150,             // extra random dots on the gut wall
+  membraneDots: 900,         // marks making up the epithelial membrane
+  mucusDots: 200,            // marks making up the mucus layer
+
+  // barrier: holes in the membrane close as the slider rises
+  pores: 16,                 // number of potential leak sites
+  poreMax: 0.075,            // largest hole radius at slider 0 (world units)
+  gapExp: 1.2,               // how fast holes close (higher = closes later)
+  gapFloor: 0.014,           // hole radius needed before LPS can pass
+  leak: 0.1,                 // chance per contact that LPS passes an open hole
+
+  // motion
+  mixing: 0.035,             // slow mixing in the gut lumen
+  gutPush: 0.05,             // drift of LPS toward the barrier
+  funnelSpeed: 0.1, veinSpeed: 0.2,
+  liverSlow: 0.03, liverFast: 0.09,   // movement inside the liver: congested at 0, freer at 1
+  clearBase: 0.03, clearGain: 0.9,    // liver clearance per second (base, extra at slider 1)
+
+  easeSlider: 2.4,           // smoothing of slider input
+  easeFat: 0.7,              // how slowly lipid droplets shrink (lower = slower)
+  mouseR: 95, mouseF: 1.6,   // hover radius (px) and stirring strength
+  sway: 0.12,                // idle camera sway (radians)
+
+  // readout model (illustrative, not fitted)
+  // Permeability: SCFAs such as butyrate support tight-junction proteins (ZO-1, occludin),
+  // so permeability falls as the intervention rises:  P = floor + (1 - floor) * (1 - s)^exp
+  permFloor: 0.04, permExp: 1.6,
+  // Portal endotoxin: counted live from particles past the barrier, scaled to 0-100 a.u.
+  endoRef: 70
+};
+/* ======================================================================== */
+
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+const R = (a, b) => a + Math.random() * (b - a);
+const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const sm = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
+document.documentElement.style.setProperty('--accent', CFG.accent);
+
+// geometry
+const Rg = .36, BX = -.26, RV = .07, FX = BX + .14, VX = .34, LC = [.66, 0, 0], LR = [.32, .28, .28];
+let W, H, DPR, S, uu, CX, CY, s = 0, target = 0, fat = 1, t = 0, last = 0, endo = 0, frameN = 0, running = true;
+let tube = [], memb = [], K = [], pores = [], mucus = [], stip = [], drops = [], scfa = [], lps = [], butyr = [], ripples = [];
+const cam = { yaw: -.62, pitch: .28, yv: 0, pv: 0 };
+let cY = 1, sY = 0, cP = 1, sP = 0, R0 = [1, 0, 0], R1 = [0, 1, 0], PX, PY, PS, PD;
+const m = { x: -999, y: -999, down: false, sx: 0, sy: 0, t0: 0, moved: 0 };
+
+function proj(x, y, z) {
+  const x1 = x * cY + z * sY, z1 = -x * sY + z * cY, y2 = y * cP - z1 * sP, z2 = y * sP + z1 * cP, f = 3.2 / (3.2 + z2);
+  PX = CX + x1 * S * f; PY = CY + y2 * S * f; PS = f; PD = z2;
+}
+const dA = z => cl(.62 - .32 * z, .2, 1);                 // depth fade
+const fr = x => x < FX ? lerp(Rg, RV, sm((x - BX) / (FX - BX))) : RV;   // funnel / vein radius
+const mucusW = () => lerp(.01, .09, s);
+const poreH = i => CFG.poreMax * pores[i].o * Math.pow(1 - s, CFG.gapExp);
+
+function dot(x, y, z, a, sz) {
+  proj(x, y, z); const al = a * dA(PD); if (al < .02) return;
+  ctx.globalAlpha = al; const q = sz * PS * uu; ctx.fillRect(PX - q / 2, PY - q / 2, q, q);
+}
+
+function spawn(p, i) {
+  if (i >= CFG.lpsActive) { p.st = 5; p.a = 0; return; }
+  const r = Rg * .9 * Math.sqrt(Math.random()), a = R(0, 6.283);
+  p.st = 0; p.tk = null; p.x = R(-.95, -.5); p.y = r * Math.cos(a); p.z = r * Math.sin(a); p.vx = p.vy = p.vz = 0; p.a = R(.5, .95);
+}
+function newTarget(p) {
+  for (;;) { const x = R(-1, 1), y = R(-1, 1), z = R(-1, 1); if (x * x + y * y + z * z < .7) { p.tx = LC[0] + x * LR[0]; p.ty = y * LR[1]; p.tz = z * LR[2]; return; } }
+}
+
+function init() {
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px'; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  S = Math.min(W * .4, (H - 340) / .9); uu = cl(S / 400, .6, 1.2); CX = W / 2; CY = (130 + H - 215) / 2;
+
+  tube = [];
+  const ring = (x, r, n, kind, jr) => { for (let k = 0; k < n; k++) tube.push({ x, a: k / n * 6.283 + x * 3, r: r * (1 + R(-jr, jr)), kind, b: R(.5, 1) }); };
+  for (let i = 0; i < 10; i++) ring(-1 + i * .0825, Rg, 32, 0, .01);                // gut wall
+  for (let j = 0; j <= 4; j++) { const x = BX + (FX - BX) * j / 4; ring(x, fr(x), 26, 0, .01); } // funnel
+  for (let x = FX + .04; x <= VX; x += .05) ring(x, RV, 20, 1, 0);                  // portal vein (pulses)
+  for (let i = 0; i < CFG.wallDots; i++) tube.push({ x: R(-1, BX), a: R(0, 6.283), r: Rg * (1 + R(-.012, .012)), kind: 0, b: R(.3, .8) });
+
+  pores = Array.from({ length: CFG.pores }, () => { const r = Math.sqrt(Math.random()) * Rg * .88, a = R(0, 6.283); return { y: r * Math.cos(a), z: r * Math.sin(a), o: Math.random() < .75 ? R(.5, 1) : R(.1, .3) }; });
+  memb = Array.from({ length: CFG.membraneDots }, () => {
+    const r = Math.sqrt(Math.random()) * Rg, a = R(0, 6.283), y = r * Math.cos(a), z = r * Math.sin(a); let pi = 0, pd = 9;
+    pores.forEach((q, i) => { const d = Math.hypot(y - q.y, z - q.z); if (d < pd) { pd = d; pi = i; } });
+    return { y, z, b: R(.4, 1), pi, pd, x: BX + R(-.006, .006) };
+  });
+  mucus = Array.from({ length: CFG.mucusDots }, () => { const r = Math.sqrt(Math.random()) * Rg * .97, a = R(0, 6.283); return { y: r * Math.cos(a), z: r * Math.sin(a), nx: Math.random(), b: R(.4, 1) }; });
+
+  const dir = () => { let x, y, z, l; do { x = R(-1, 1); y = R(-1, 1); z = R(-1, 1); l = x * x + y * y + z * z; } while (l > 1 || l < .05); l = Math.sqrt(l); return [x / l, y / l, z / l]; };
+  const wob = d => 1 + .06 * Math.sin(3 * Math.atan2(d[1], d[0]) + 1) + .05 * Math.sin(4 * d[2] + 2);
+  stip = Array.from({ length: CFG.stipple }, () => {
+    const d = dir(), rf = (Math.random() < .55 ? R(.88, 1) : Math.cbrt(Math.random())) * wob(d);
+    return { x: LC[0] + d[0] * LR[0] * rf, y: d[1] * LR[1] * rf, z: d[2] * LR[2] * rf, b: R(.25, 1), sz: R(.9, 1.9) };
+  });
+  drops = Array.from({ length: CFG.droplets }, () => {
+    const d = dir(), rf = Math.pow(Math.random(), .8) * .8;
+    return { x: LC[0] + d[0] * LR[0] * rf, y: d[1] * LR[1] * rf, z: d[2] * LR[2] * rf, r0: R(.008, .026), ph: R(0, 6.28) };
+  });
+
+  K = Array.from({ length: CFG.kupffer }, () => {
+    const d = dir(), rf = R(.25, .75);
+    return { x: LC[0] + d[0] * LR[0] * rf, y: d[1] * LR[1] * rf, z: d[2] * LR[2] * rf, load: 0, ph: R(0, 6.28), sp: Array.from({ length: 7 }, () => dir()) };
+  });
+  scfa = Array.from({ length: CFG.scfaPool }, () => {
+    const r = Rg * .92 * Math.pow(Math.random(), .35), a = R(0, 6.283), d = dir();
+    const p = { hx: R(-.95, -.4), hy: r * Math.cos(a), hz: r * Math.sin(a), x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, on: false, ph: R(0, 6.28), len: R(.008, .016), d };
+    p.x = p.hx; p.y = p.hy; p.z = p.hz; return p;
+  });
+  butyr = Array.from({ length: 40 }, () => ({ x: 0, y: 0, z: 0, v: R(.035, .06), on: false }));
+
+  lps = [];
+  for (let i = 0; i < CFG.lpsPool; i++) {
+    const p = { st: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, sz: R(1.5, 3.2), ang: R(0, 6.28), spin: R(-.4, .4), w: R(.8, 1.3), ph: R(0, 6.28), rho: 0, phi: 0, tk: null, tx: 0, ty: 0, tz: 0 };
+    spawn(p, i);
+    if (i < CFG.lpsActive * .3) { p.st = 3; newTarget(p); p.x = p.tx; p.y = p.ty; p.z = p.tz; p.a = R(.5, .95); } // start with some in the liver
+    lps.push(p);
+  }
+}
+
+function stir(p, dt) { // hover: push particles away in the camera plane
+  if (p.sx === undefined || m.down) return;
+  const dx = p.sx - m.x, dy = p.sy - m.y, d2 = dx * dx + dy * dy, r = CFG.mouseR;
+  if (d2 > r * r || d2 < 1) return;
+  const d = Math.sqrt(d2), f = 1 - d / r, k = f * f * CFG.mouseF * dt / d;
+  p.vx += (R0[0] * dx + R1[0] * dy) * k; p.vy += (R0[1] * dx + R1[1] * dy) * k; p.vz += (R0[2] * dx + R1[2] * dy) * k;
+}
+
+function update(dt) {
+  const mu = mucusW(), relax = Math.min(1, 1.8 * dt), kd = Math.exp(-4 * dt), count = lerp(CFG.scfaMin, CFG.scfaMax, s);
+  scfa.forEach((p, i) => {
+    const want = i < count;
+    if (want && !p.on) { p.on = true; const q = scfa[Math.random() * scfa.length | 0]; if (q.a > .5) { p.x = q.x; p.y = q.y; p.z = q.z; } } // daughter cell appears beside a parent
+    if (!want) p.on = false;
+    p.a += ((want ? 1 : 0) - p.a) * Math.min(1, dt * 2.5);
+    const hx = p.hx + .012 * Math.sin(t * .3 + p.ph), hy = p.hy + .012 * Math.cos(t * .27 + p.ph), hz = p.hz + .012 * Math.sin(t * .22 + p.ph * 2);
+    p.vx += (hx - p.x) * 4 * dt; p.vy += (hy - p.y) * 4 * dt; p.vz += (hz - p.z) * 4 * dt;
+    stir(p, dt); p.vx *= kd; p.vy *= kd; p.vz *= kd; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+  });
+  for (const b of butyr) { // butyrate drifting toward the epithelium
+    if (!b.on) { const q = scfa[Math.random() * scfa.length | 0]; if (q.a > .5) { b.x = q.x; b.y = q.y; b.z = q.z; b.on = true; } }
+    else { b.x += b.v * dt; if (b.x > BX - mu - .01) b.on = false; }
+  }
+  lps.forEach((p, i) => {
+    if (p.st === 5) return;
+    p.ang += p.spin * dt;
+    if (p.st === 0) { // lumen: slow mixing, drift toward the mucosa, slide to an open hole
+      let dx = CFG.mixing * Math.sin(p.y * 5 + t * .4) + CFG.gutPush * (1 - .75 * s);
+      let dy = CFG.mixing * .8 * Math.sin(p.x * 6 - t * .35 + p.ph), dz = CFG.mixing * .8 * Math.sin(p.x * 5 + p.y * 4 + t * .3 + p.ph);
+      const dB = BX - p.x;
+      if (dB < .2) {
+        let best = -1, bd = 1e9;
+        for (let k = 0; k < pores.length; k++) if (poreH(k) > CFG.gapFloor) { const d = Math.hypot(p.y - pores[k].y, p.z - pores[k].z); if (d < bd) { bd = d; best = k; } }
+        if (best >= 0) { dy += cl((pores[best].y - p.y) * 1.2, -.08, .08); dz += cl((pores[best].z - p.z) * 1.2, -.08, .08); }
+      }
+      if (dB < mu) { const k = .35 + .65 * dB / mu; dx *= k; dy *= k; dz *= k; } // mucus slows things down
+      stir(p, dt);
+      p.vx += (dx - p.vx) * relax; p.vy += (dy - p.vy) * relax; p.vz += (dz - p.vz) * relax;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const r = Math.hypot(p.y, p.z); if (r > Rg - .015) { const k = (Rg - .015) / r; p.y *= k; p.z *= k; p.vy *= .5; p.vz *= .5; }
+      if (p.x < -.98) { p.x = -.98; p.vx = Math.abs(p.vx); }
+      if (p.x > BX - .008 && p.vx > 0) {
+        let through = false;
+        for (let k = 0; k < pores.length; k++) { const h = poreH(k); if (h > CFG.gapFloor && Math.hypot(p.y - pores[k].y, p.z - pores[k].z) < h * .9 && Math.random() < CFG.leak) { through = true; break; } }
+        if (through) p.st = 6; else { p.x = BX - .008; p.vx = -Math.abs(p.vx) * .3; }
+      }
+    } else if (p.st === 6) { // through the hole
+      p.x += .1 * dt;
+      if (p.x > BX + .04) { p.st = 1; p.phi = Math.atan2(p.z, p.y); p.rho = Math.min(.95, Math.hypot(p.y, p.z) / fr(p.x)); }
+    } else if (p.st === 1) { // funnel, then portal vein (laminar, pulsing)
+      p.x += (p.x < FX ? CFG.funnelSpeed : CFG.veinSpeed * (1 + .18 * Math.sin(t * 2.4))) * (1 - .6 * p.rho * p.rho) * dt;
+      const rr = p.rho * fr(p.x), e = Math.min(1, 6 * dt);
+      p.y += (rr * Math.cos(p.phi) - p.y) * e; p.z += (rr * Math.sin(p.phi) - p.z) * e;
+      if (p.x > VX) { p.st = 3; newTarget(p); p.vx = p.vy = p.vz = 0; }
+    } else if (p.st === 3) { // liver: drift between targets, accumulate, eventually cleared
+      let dx = p.tx - p.x, dy = p.ty - p.y, dz = p.tz - p.z; const d = Math.hypot(dx, dy, dz) || 1;
+      if (d < .02) newTarget(p);
+      const sp = lerp(CFG.liverSlow, CFG.liverFast, s) * Math.min(1, d / .06), e = Math.min(1, 2 * dt);
+      p.vx += (dx / d * sp - p.vx) * e; p.vy += (dy / d * sp - p.vy) * e; p.vz += (dz / d * sp - p.vz) * e;
+      stir(p, dt); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      for (const k of K) if (Math.hypot(p.x - k.x, p.y - k.y, p.z - k.z) < CFG.kRadius && Math.random() < CFG.kCapture * dt) { p.st = 4; p.tk = k; k.load++; break; } // Kupffer cell takes up LPS
+      if (Math.random() < (CFG.clearBase + CFG.clearGain * Math.pow(s, 1.3)) * dt) p.st = 4;
+    } else if (p.st === 4) { p.a -= dt * 1.1; if (p.tk) { const e = Math.min(1, 4 * dt); p.x += (p.tk.x - p.x) * e; p.y += (p.tk.y - p.y) * e; p.z += (p.tk.z - p.z) * e; } if (p.a <= 0) spawn(p, i); }
+  });
+  for (const k of K) k.load = Math.max(0, k.load - dt * (CFG.kDecay + CFG.kDecayGain * s));
+  for (const r of ripples) r.t += dt;
+  ripples = ripples.filter(r => r.t < 1.2);
+}
+
+/* -------------------------------- drawing -------------------------------- */
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const light = 1 - fat, mu = mucusW();
+  ctx.fillStyle = CFG.ink; ctx.strokeStyle = CFG.ink; ctx.lineCap = 'round';
+
+  for (const q of tube) { // gut wall, funnel, portal vein
+    const r = q.kind ? q.r * (1 + .06 * Math.sin(t * 2.4 - q.x * 10)) : q.r;
+    dot(q.x, r * Math.cos(q.a), r * Math.sin(q.a), (q.kind ? .5 : .24) * q.b, 1.2);
+  }
+  for (let k = 0; k < 70; k++) dot(BX, Rg * Math.cos(k / 70 * 6.283), Rg * Math.sin(k / 70 * 6.283), .55, 1.5); // membrane rim
+  for (const q of mucus) if (q.nx * .09 < mu) dot(BX - .014 - q.nx * .09, q.y, q.z, .4 * q.b, 1.2);          // mucus
+  const H_ = pores.map((_, i) => poreH(i));
+  for (const q of memb) { // epithelial membrane: stipple with holes that close
+    const f = sm((q.pd - H_[q.pi]) / .02); if (f < .03) continue;
+    dot(q.x, q.y, q.z, (.22 + .42 * s) * q.b * f, 1.4);
+  }
+
+  // liver stipple + lipid droplets
+  for (const q of stip) dot(q.x, q.y, q.z, (.08 + .55 * light) * q.b, q.sz);
+  ctx.lineWidth = 1;
+  for (const d of drops) {
+    const r = d.r0 * (.2 + .8 * fat) * (1 + .04 * Math.sin(t * .8 + d.ph));
+    proj(d.x, d.y, d.z); const rp = r * S * PS, al = dA(PD);
+    ctx.globalAlpha = (.25 + .45 * fat) * al; ctx.beginPath(); ctx.arc(PX, PY, rp, 0, 6.2832); ctx.stroke();
+    if (rp > 3.5) { ctx.globalAlpha = (.1 + .45 * fat) * al; ctx.beginPath(); ctx.arc(PX, PY, rp * .62, -2.5, -1.1); ctx.stroke(); }
+  }
+
+  // Kupffer cells: starbursts that grow spikier and brighter as they take up LPS (TLR4-driven inflammation)
+  ctx.strokeStyle = CFG.ink;
+  for (const k of K) {
+    const act = cl(k.load / 6, 0, 1), len = (.014 + .02 * act) * (1 + .05 * Math.sin(t * .9 + k.ph));
+    proj(k.x, k.y, k.z); const al = dA(PD), kx = PX, ky = PY, ps = PS;
+    ctx.globalAlpha = (.45 + .5 * act) * al; ctx.lineWidth = 1; ctx.beginPath();
+    for (const d of k.sp) { proj(k.x + d[0] * .008, k.y + d[1] * .008, k.z + d[2] * .008); ctx.moveTo(PX, PY); proj(k.x + d[0] * len, k.y + d[1] * len, k.z + d[2] * len); ctx.lineTo(PX, PY); }
+    ctx.stroke(); ctx.beginPath(); ctx.arc(kx, ky, .008 * S * ps, 0, 6.2832); ctx.stroke();
+  }
+  // butyrate toward the epithelium
+  ctx.fillStyle = CFG.accent;
+  butyr.forEach((b, i) => { if (b.on && i < s * 40) dot(b.x, b.y, b.z, .6, 1.5); });
+  // LPS marks
+  ctx.strokeStyle = CFG.ink;
+  for (const p of lps) {
+    if (p.st === 5 || p.a <= .01) continue;
+    proj(p.x, p.y, p.z); p.sx = PX; p.sy = PY;
+    ctx.globalAlpha = p.a * .9 * dA(PD); ctx.lineWidth = p.w;
+    const q = p.sz * PS * uu, c = Math.cos(p.ang) * q, sn = Math.sin(p.ang) * q;
+    ctx.beginPath(); ctx.moveTo(PX - c, PY - sn); ctx.lineTo(PX + c, PY + sn); ctx.moveTo(PX + sn, PY - c); ctx.lineTo(PX - sn, PY + c); ctx.stroke();
+  }
+  // SCFA producers (accent rods)
+  ctx.strokeStyle = CFG.accent;
+  for (const p of scfa) {
+    if (p.a <= .01) continue;
+    const pulse = 1 + .12 * Math.sin(t * 1.4 + p.ph), len = p.len * pulse * (.5 + .5 * Math.min(1, p.a));
+    proj(p.x, p.y, p.z); p.sx = PX; p.sy = PY; const al = p.a * .9 * dA(PD), ps = PS;
+    proj(p.x - p.d[0] * len, p.y - p.d[1] * len, p.z - p.d[2] * len); const ax = PX, ay = PY;
+    proj(p.x + p.d[0] * len, p.y + p.d[1] * len, p.z + p.d[2] * len);
+    ctx.globalAlpha = al; ctx.lineWidth = 2.2 * ps * uu; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(PX, PY); ctx.stroke();
+  }
+  ctx.strokeStyle = CFG.ink; ctx.fillStyle = CFG.ink; ctx.lineWidth = 1;
+
+  if (m.x > -500 && !m.down) { ctx.globalAlpha = .1; ctx.beginPath(); ctx.arc(m.x, m.y, CFG.mouseR, 0, 6.2832); ctx.stroke(); }
+  for (const r of ripples) { ctx.globalAlpha = (1 - r.t / 1.2) * .3; ctx.beginPath(); ctx.arc(r.x, r.y, r.t * 170, 0, 6.2832); ctx.stroke(); }
+
+  // labels, anchored in the scene so they travel with it
+  const fs = Math.round(13 * cl(uu, .9, 1.1));
+  ctx.textAlign = 'center';
+  const label = (txt, x, y, z, sub) => {
+    proj(x, y, z);
+    ctx.font = `small-caps 500 ${fs}px 'Cormorant Garamond',Georgia,serif`; if ('letterSpacing' in ctx) ctx.letterSpacing = '2.5px';
+    ctx.globalAlpha = .7; ctx.fillText(txt, PX, PY);
+    if (sub) { ctx.font = `italic 400 ${fs - 1}px 'Cormorant Garamond',Georgia,serif`; if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; ctx.globalAlpha = .38; ctx.fillText(sub, PX, PY + 16); }
+  };
+  label('gut', -.62, .5, 0); label('barrier', BX, .5, 0, 'zo-1, occludin');
+  label('portal vein', .08, .25, 0); label('liver', LC[0], .42, 0, 'steatosis, kupffer cells');
+  ctx.globalAlpha = 1;
+}
+
+function readouts(dt) {
+  let n = 0; for (const p of lps) if (p.st === 1 || p.st === 3 || p.st === 6) n++;
+  for (const k of K) n += k.load;
+  endo += (cl(n / CFG.endoRef * 100, 0, 100) - endo) * (1 - Math.exp(-dt * 1.5));
+  if (++frameN % 6) return;
+  const perm = CFG.permFloor + (1 - CFG.permFloor) * Math.pow(1 - s, CFG.permExp);
+  $('r1').textContent = perm.toFixed(2); $('r2').textContent = Math.round(endo);
+  $('r3').textContent = Math.round(fat * 100) + '%'; $('o').textContent = s.toFixed(2);
+}
+
+function frame(now) {
+  if (document.hidden) { running = false; return; }
+  const dt = Math.min((now - last) / 1000 || .016, .05); last = now; t += dt;
+  s += (target - s) * (1 - Math.exp(-dt * CFG.easeSlider));
+  fat += ((1 - s) - fat) * (1 - Math.exp(-dt * CFG.easeFat));
+  if (!m.down) { cam.yaw += cam.yv * dt; cam.pitch = cl(cam.pitch + cam.pv * dt, -1.2, 1.2); const d = Math.exp(-3 * dt); cam.yv *= d; cam.pv *= d; }
+  const yaw = cam.yaw + CFG.sway * Math.sin(t * .25), pit = cam.pitch + .04 * Math.sin(t * .2);
+  cY = Math.cos(yaw); sY = Math.sin(yaw); cP = Math.cos(pit); sP = Math.sin(pit);
+  R0 = [cY, 0, sY]; R1 = [sY * sP, cP, -cY * sP];
+  update(dt); draw(); readouts(dt);
+  requestAnimationFrame(frame);
+}
+
+/* -------------------------------- input -------------------------------- */
+$('s').addEventListener('input', e => { target = e.target.value / 1000; });
+cv.style.cursor = 'grab';
+cv.addEventListener('pointermove', e => {
+  if (m.down) {
+    const dx = e.clientX - m.x, dy = e.clientY - m.y, now = performance.now(), dtm = Math.max(8, now - m.t0) / 1000; m.t0 = now;
+    cam.yaw -= dx * .006; cam.pitch = cl(cam.pitch + dy * .006, -1.2, 1.2); // the near side of the scene follows the cursor
+    cam.yv = cl(cam.yv * .5 - dx * .006 / dtm * .5, -5, 5); cam.pv = cl(cam.pv * .5 + dy * .006 / dtm * .5, -5, 5); m.moved += Math.abs(dx) + Math.abs(dy);
+  }
+  m.x = e.clientX; m.y = e.clientY;
+});
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; m.down = true; m.x = e.clientX; m.y = e.clientY; m.moved = 0; m.t0 = performance.now(); m.sx = m.t0; cam.yv = cam.pv = 0;
+});
+const up = e => {
+  if (!m.down) return; m.down = false; cv.style.cursor = 'grab';
+  if (m.moved < 6 && performance.now() - m.sx < 300 && e.type === 'pointerup') { // a click: ripple + release endotoxin into the gut
+    ripples.push({ x: m.x, y: m.y, t: 0 });
+    for (const p of [...lps, ...scfa]) {
+      if (p.st !== undefined && p.st !== 0 && p.st !== 3 || p.sx === undefined) continue;
+      const dx = p.sx - m.x, dy = p.sy - m.y, d = Math.hypot(dx, dy);
+      if (d < 150 && d > 1) { const f = (1 - d / 150) * .5 / d; p.vx += (R0[0] * dx + R1[0] * dy) * f; p.vy += (R0[1] * dx + R1[1] * dy) * f; p.vz += (R0[2] * dx + R1[2] * dy) * f; }
+    }
+    let k = 0;
+    for (const p of lps) if (p.st === 5 && k < CFG.burstSize) {
+      const r = Rg * .6 * Math.sqrt(Math.random()), a = R(0, 6.283), x0 = R(-.85, -.55);
+      p.st = 0; p.tk = null; p.x = x0; p.y = r * Math.cos(a); p.z = r * Math.sin(a); p.vx = p.vy = p.vz = 0; p.a = .9; k++;
+    }
+  }
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('pointerleave', () => { m.x = m.y = -999; });
+const toggleAbout = on => { const a = $('about'); a.hidden = on === undefined ? !a.hidden : !on; $('hb').textContent = a.hidden ? 'how to read this' : 'close'; };
+$('hb').addEventListener('click', () => toggleAbout());
+addEventListener('keydown', e => { if (e.key === 'Escape') toggleAbout(false); });
+addEventListener('resize', init);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+});
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => {
+  init(); last = performance.now(); requestAnimationFrame(frame);
+});
+})();
+</script>
+</body>
+</html>
