@@ -77,7 +77,7 @@ footer{margin-top:10px;text-align:center;font-size:12px;line-height:1.4;color:rg
   <div class="ctl">
     <label for="s"><span>prebiotic intervention</span><output id="o">0.00</output></label>
     <input id="s" type="range" min="0" max="1000" value="0" aria-label="Prebiotic intervention, 0 to 1">
-    <div class="hint">drag to rotate. hover to stir. click to release endotoxin.</div>
+    <div class="hint">drag to rotate. scroll or pinch to zoom. hover to stir. click to release endotoxin.</div>
   </div>
   <footer>Interactive model of the gut-liver axis in MASLD. Illustrative simulation, parameters not fitted to patient data. Student project by George Zeng.</footer>
 </div>
@@ -120,6 +120,7 @@ const CFG = {
   easeFat: 0.7,              // how slowly lipid droplets shrink (lower = slower)
   mouseR: 95, mouseF: 1.6,   // hover radius (px) and stirring strength
   sway: 0.12,                // idle camera sway (radians)
+  zoomMin: 0.7, zoomMax: 1.9, zoomEase: 8,   // zoom limits and how quickly it settles
 
   // readout model (illustrative, not fitted)
   // Permeability: SCFAs such as butyrate support tight-junction proteins (ZO-1, occludin),
@@ -140,7 +141,7 @@ document.documentElement.style.setProperty('--accent', CFG.accent);
 
 // geometry
 const Rg = .36, BX = -.26, RV = .07, FX = BX + .14, VX = .34, LC = [.66, 0, 0], LR = [.32, .28, .28];
-let W, H, DPR, S, uu, CX, CY, s = 0, target = 0, fat = 1, t = 0, last = 0, endo = 0, frameN = 0, running = true;
+let W, H, DPR, S, S0, zoom = 1, zoomT = 1, uu, CX, CY, s = 0, target = 0, fat = 1, t = 0, last = 0, endo = 0, frameN = 0, running = true;
 let tube = [], memb = [], K = [], pores = [], mucus = [], stip = [], drops = [], scfa = [], lps = [], butyr = [], ripples = [];
 const cam = { yaw: -.62, pitch: .28, yv: 0, pv: 0 };
 let cY = 1, sY = 0, cP = 1, sP = 0, R0 = [1, 0, 0], R1 = [0, 1, 0], PX, PY, PS, PD;
@@ -172,7 +173,7 @@ function newTarget(p) {
 function init() {
   DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px'; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  S = Math.min(W * .4, (H - 340) / .9); uu = cl(S / 400, .6, 1.2); CX = W / 2; CY = (130 + H - 215) / 2;
+  S0 = Math.min(W * .4, (H - 340) / .9); S = S0 * zoom; uu = cl(S / 400, .6, 1.6); CX = W / 2; CY = (130 + H - 215) / 2;
 
   tube = [];
   const ring = (x, r, n, kind, jr) => { for (let k = 0; k < n; k++) tube.push({ x, a: k / n * 6.283 + x * 3, r: r * (1 + R(-jr, jr)), kind, b: R(.5, 1) }); };
@@ -382,6 +383,7 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000 || .016, .05); last = now; t += dt;
   s += (target - s) * (1 - Math.exp(-dt * CFG.easeSlider));
   fat += ((1 - s) - fat) * (1 - Math.exp(-dt * CFG.easeFat));
+  zoom += (zoomT - zoom) * (1 - Math.exp(-dt * CFG.zoomEase)); S = S0 * zoom; uu = cl(S / 400, .6, 1.6);
   if (!m.down) { cam.yaw += cam.yv * dt; cam.pitch = cl(cam.pitch + cam.pv * dt, -1.2, 1.2); const d = Math.exp(-3 * dt); cam.yv *= d; cam.pv *= d; }
   const yaw = cam.yaw + CFG.sway * Math.sin(t * .25), pit = cam.pitch + .04 * Math.sin(t * .2);
   cY = Math.cos(yaw); sY = Math.sin(yaw); cP = Math.cos(pit); sP = Math.sin(pit);
@@ -393,7 +395,13 @@ function frame(now) {
 /* -------------------------------- input -------------------------------- */
 $('s').addEventListener('input', e => { target = e.target.value / 1000; });
 cv.style.cursor = 'grab';
+const ptrs = new Map(); let pinch0 = null;
+const pdist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomT = cl(zoomT * Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), CFG.zoomMin, CFG.zoomMax); }, { passive: false });
+cv.addEventListener('dblclick', () => { zoomT = 1; });
 cv.addEventListener('pointermove', e => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch0) { zoomT = cl(pinch0.z * pdist() / pinch0.d, CFG.zoomMin, CFG.zoomMax); return; } // two-finger pinch
   if (m.down) {
     const dx = e.clientX - m.x, dy = e.clientY - m.y, now = performance.now(), dtm = Math.max(8, now - m.t0) / 1000; m.t0 = now;
     cam.yaw -= dx * .006; cam.pitch = cl(cam.pitch + dy * .006, -1.2, 1.2); // the near side of the scene follows the cursor
@@ -402,9 +410,13 @@ cv.addEventListener('pointermove', e => {
   m.x = e.clientX; m.y = e.clientY;
 });
 cv.addEventListener('pointerdown', e => {
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { pinch0 = { d: pdist(), z: zoomT }; m.down = false; return; }
   cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; m.down = true; m.x = e.clientX; m.y = e.clientY; m.moved = 0; m.t0 = performance.now(); m.sx = m.t0; cam.yv = cam.pv = 0;
 });
 const up = e => {
+  ptrs.delete(e.pointerId);
+  if (pinch0) { if (!ptrs.size) pinch0 = null; return; }
   if (!m.down) return; m.down = false; cv.style.cursor = 'grab';
   if (m.moved < 6 && performance.now() - m.sx < 300 && e.type === 'pointerup') { // a click: ripple + release endotoxin into the gut
     ripples.push({ x: m.x, y: m.y, t: 0 });
